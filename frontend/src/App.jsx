@@ -7,14 +7,14 @@ import "react-toastify/dist/ReactToastify.css";
 import "./components/Skeleton.css";
 import { toast } from "react-toastify";
 import Navbar from "./Navbar";
-import Footer from "./Footer"; // <-- FOOTER IMPORT
+import Footer from "./Footer";
 import ProductSkeleton from "./components/ProductSkeleton";
 import ProductCarousel from "./components/ProductCarousel";
 import SEO from "./components/SEO";
 import "./Wishlist.css";
 import "./Carousel.css";
 import "./SearchSuggestions.css";
-import { Routes, Route, Link, useNavigate } from "react-router-dom";
+import { Routes, Route, Link, useNavigate, useLocation } from "react-router-dom";
 
 // Trust Pages Import
 import { About, Contact, Privacy, Terms, Shipping, Returns } from "./TrustPages";
@@ -42,6 +42,15 @@ const AdminReviews = lazy(() => import("./admin/AdminReviews"));
 const AdminCoupons = lazy(() => import("./admin/AdminCoupons"));
 const AdminUsers = lazy(() => import("./admin/AdminUsers"));
 const AdminProfile = lazy(() => import("./admin/AdminProfile"));
+
+// --- SCROLL TO TOP COMPONENT (FIX) ---
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
 
 function getStockInfo(stock) {
   if (!stock || stock <= 0) {
@@ -364,6 +373,8 @@ function Home() {
 function App() {
   return (
     <>
+      {/* ScrollToTop component lagaya hai taaki page top se load ho */}
+      <ScrollToTop />
       <Navbar />
       <Suspense fallback={<div style={{ textAlign: "center", padding: "100px", fontSize: "18px" }}>Loading Regal Choice...</div>}>
         <Routes>
@@ -401,7 +412,6 @@ function App() {
         </Routes>
       </Suspense>
       
-      {/* FOOTER YAHAN ADD HAI */}
       <Footer />
     </>
   );
