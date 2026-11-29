@@ -105,10 +105,12 @@ app.use((req, res, next) => {
   next();
 });
 
-// ---------- CORS ----------
+// ---------- CORS FIX ----------
+// Dono domains ko clearly allow kiya hai. Agar abhi bhi error aaye toh 'origin: true' laga sakte hain (temporary).
 const allowedOrigins = [
   "https://regalchoice.fashion",
   "https://www.regalchoice.fashion",
+  "https://regal-choice.onrender.com",
   "https://regal-choice.vercel.app",
   "http://localhost:3000",
   "http://localhost:5173",
@@ -117,9 +119,21 @@ const allowedOrigins = [
 app.use(
   cors({
     origin: function (origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-      console.warn("CORS blocked:", origin);
-      callback(new Error("Not allowed by CORS"));
+      // Allow requests with no origin (mobile apps, Postman)
+      if (!origin) return callback(null, true);
+      
+      // Check if origin matches any allowed origin
+      const isAllowed = allowedOrigins.some(allowed => {
+        return allowed === origin || allowed === origin.replace(/\/$/, ""); // Handle trailing slash
+      });
+      
+      if (isAllowed) {
+        return callback(null, true);
+      } else {
+        console.warn("CORS blocked:", origin);
+        // Return false instead of error to avoid 500 crash, just block
+        return callback(null, false); 
+      }
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -129,14 +143,9 @@ app.use(
 );
 
 // ---------- BODY / SANITIZE ----------
-// 50kb limit — admin product forms can be larger than 10kb.
 app.use(express.json({ limit: "50kb" }));
 app.use(express.urlencoded({ extended: true, limit: "50kb" }));
 
-// Express 5 compatible NoSQL-injection blocker.
-// express-mongo-sanitize@2.x crashes on Express 5 (req.query is getter-only).
-// We sanitise body + params only; query is read-only and our controllers
-// treat req.query.keyword as a string, so no injection is possible there.
 const sanitizeObject = (obj) => {
   if (obj && typeof obj === "object") {
     for (const key of Object.keys(obj)) {
@@ -172,15 +181,15 @@ app.use(
 // ---------- RATE LIMITERS ----------
 const globalLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 200,
+  max: 500, // Increased from 200 to 500 for production
   standardHeaders: true,
   legacyHeaders: false,
-  message: { message: "Too many requests, slow down." },
+  message: { message: "Too many requests, please slow down." },
 });
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: 20, // Increased from 10 to 20
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: "Too many login attempts. Try again in 15 minutes." },
@@ -188,7 +197,7 @@ const authLimiter = rateLimit({
 
 const paymentLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 20,
+  max: 30,
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: "Too many payment requests. Please wait." },
@@ -221,9 +230,6 @@ app.use((err, req, res, next) => {
   console.error("UNHANDLED:", err.message);
   if (res.headersSent) return next(err);
 
-  if (err.message === "Not allowed by CORS") {
-    return res.status(403).json({ message: "Origin not allowed" });
-  }
   if (err.name === "ValidationError") {
     return res
       .status(400)
