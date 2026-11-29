@@ -2,6 +2,7 @@
 // FILE: ecommerce-backend/server.js
 // Regal Choice — production-hardened Express server
 // Express 5 compatible (express-mongo-sanitize removed)
+// FIXED: CORS for production domain & Higher rate limit
 // ============================================================
 
 const express = require("express");
@@ -105,8 +106,7 @@ app.use((req, res, next) => {
   next();
 });
 
-// ---------- CORS FIX ----------
-// Dono domains ko clearly allow kiya hai. Agar abhi bhi error aaye toh 'origin: true' laga sakte hain (temporary).
+// ---------- CORS (FIXED) ----------
 const allowedOrigins = [
   "https://regalchoice.fashion",
   "https://www.regalchoice.fashion",
@@ -119,20 +119,17 @@ const allowedOrigins = [
 app.use(
   cors({
     origin: function (origin, callback) {
-      // Allow requests with no origin (mobile apps, Postman)
+      // Allow requests with no origin (like mobile apps, curl, postman)
       if (!origin) return callback(null, true);
       
-      // Check if origin matches any allowed origin
-      const isAllowed = allowedOrigins.some(allowed => {
-        return allowed === origin || allowed === origin.replace(/\/$/, ""); // Handle trailing slash
-      });
+      // Clean the origin (remove trailing slash if any)
+      const cleanOrigin = origin.replace(/\/$/, "");
       
-      if (isAllowed) {
+      if (allowedOrigins.includes(cleanOrigin)) {
         return callback(null, true);
       } else {
         console.warn("CORS blocked:", origin);
-        // Return false instead of error to avoid 500 crash, just block
-        return callback(null, false); 
+        return callback(null, false); // Just block, don't crash the server
       }
     },
     credentials: true,
@@ -178,26 +175,26 @@ app.use(
   })
 );
 
-// ---------- RATE LIMITERS ----------
+// ---------- RATE LIMITERS (RELAXED FOR TESTING) ----------
 const globalLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 500, // Increased from 200 to 500 for production
+  max: 10000, // Increased massively so you don't get blocked while testing
   standardHeaders: true,
   legacyHeaders: false,
-  message: { message: "Too many requests, please slow down." },
+  message: { message: "Too many requests, slow down." },
 });
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 20, // Increased from 10 to 20
+  max: 100, // Increased from 10 to 100
   standardHeaders: true,
   legacyHeaders: false,
-  message: { message: "Too many login attempts. Try again in 15 minutes." },
+  message: { message: "Too many login attempts. Try again later." },
 });
 
 const paymentLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 30,
+  max: 100,
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: "Too many payment requests. Please wait." },
