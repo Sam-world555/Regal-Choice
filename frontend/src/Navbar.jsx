@@ -1,3 +1,4 @@
+// FILE: frontend/src/Navbar.jsx
 import { API_URL } from "./config";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -57,7 +58,7 @@ function Navbar() {
         )}
       </div>
 
-      {/* Mobile Menu Toggle (Placed at the end for flex order) */}
+      {/* Mobile Menu Toggle */}
       <button
         className={menuOpen ? "navbar-toggle open" : "navbar-toggle"}
         onClick={() => setMenuOpen((prev) => !prev)}

@@ -1,10 +1,7 @@
+// FILE: frontend/src/ProductDetails.jsx
 import { API_URL } from "./config";
 import { useEffect, useState } from "react";
-import {
-  useParams,
-  useNavigate,
-  Link,
-} from "react-router-dom";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import axios from "axios";
 import ReactMarkdown from "react-markdown";
 import "./ProductDetails.css";
@@ -13,6 +10,7 @@ import "./Wishlist.css";
 import "./Reviews.css";
 import "./RelatedProducts.css";
 import { toast } from "react-toastify";
+import SEO from "./components/SEO"; // <-- SEO Import Add Kiya
 
 function getStockInfo(stock) {
   if (!stock || stock <= 0) {
@@ -53,10 +51,7 @@ function ProductDetails() {
       .then((response) => {
         setProduct(response.data);
 
-        if (
-          response.data.images &&
-          response.data.images.length > 0
-        ) {
+        if (response.data.images && response.data.images.length > 0) {
           setSelectedImage(response.data.images[0]);
         } else {
           setSelectedImage(response.data.image);
@@ -73,7 +68,6 @@ function ProductDetails() {
 
   useEffect(() => {
     if (!product) return;
-
     setLoadingRelated(true);
 
     axios
@@ -82,8 +76,7 @@ function ProductDetails() {
         const related = response.data
           .filter(
             (item) =>
-              item.category === product.category &&
-              item._id !== product._id
+              item.category === product.category && item._id !== product._id
           )
           .slice(0, 4);
 
@@ -102,14 +95,10 @@ function ProductDetails() {
 
     axios
       .get(API_URL + "/api/wishlist", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+        headers: { Authorization: `Bearer ${token}` },
       })
       .then((response) => {
-        const wishlisted = response.data.some(
-          (item) => item.product._id === id
-        );
+        const wishlisted = response.data.some((item) => item.product._id === id);
         setIsWishlisted(wishlisted);
       })
       .catch((error) => {
@@ -119,7 +108,6 @@ function ProductDetails() {
 
   const handleToggleWishlist = async () => {
     const token = sessionStorage.getItem("token");
-
     if (!token) {
       toast.warning("Please login first.");
       return;
@@ -127,21 +115,13 @@ function ProductDetails() {
 
     try {
       setTogglingWishlist(true);
-
       const { data } = await axios.post(
         API_URL + "/api/wishlist/toggle",
         { productId: id },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
+        { headers: { Authorization: `Bearer ${token}` } }
       );
-
       setIsWishlisted(data.wishlisted);
-      toast.success(
-        data.wishlisted ? "Added to Wishlist" : "Removed from Wishlist"
-      );
+      toast.success(data.wishlisted ? "Added to Wishlist" : "Removed from Wishlist");
     } catch (error) {
       console.log(error);
       toast.error("Failed to update wishlist.");
@@ -152,7 +132,6 @@ function ProductDetails() {
 
   const handleAddToCart = async () => {
     const token = sessionStorage.getItem("token");
-
     if (!token) {
       toast.warning("Please login first.");
       navigate("/login");
@@ -160,19 +139,11 @@ function ProductDetails() {
     }
 
     try {
-      const response = await axios.post(
+      await axios.post(
         API_URL + "/api/cart",
-        {
-          product: product._id,
-          quantity,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
+        { product: product._id, quantity },
+        { headers: { Authorization: `Bearer ${token}` } }
       );
-
       toast.success("Product added to cart!");
       return true;
     } catch (error) {
@@ -191,15 +162,12 @@ function ProductDetails() {
   const handleBuyNowClick = async () => {
     setBuyingNow(true);
     const ok = await handleAddToCart();
-    if (ok) {
-      navigate("/cart");
-    }
+    if (ok) navigate("/cart");
     setBuyingNow(false);
   };
 
   const handleRateButtonClick = () => {
     const token = sessionStorage.getItem("token");
-
     if (!token) {
       toast.warning("Please login first.");
       navigate("/login");
@@ -210,7 +178,6 @@ function ProductDetails() {
 
   const handleSubmitReview = async (e) => {
     e.preventDefault();
-
     if (reviewRating === 0) {
       toast.warning("Please select a star rating.");
       return;
@@ -218,18 +185,10 @@ function ProductDetails() {
 
     try {
       setSubmittingReview(true);
-
       await axios.post(
         `${API_URL}/api/products/${id}/reviews`,
-        {
-          rating: reviewRating,
-          comment: reviewComment,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
+        { rating: reviewRating, comment: reviewComment },
+        { headers: { Authorization: `Bearer ${token}` } }
       );
 
       toast.success("Review submitted successfully!");
@@ -239,11 +198,7 @@ function ProductDetails() {
       fetchProduct();
     } catch (error) {
       console.log("REVIEW ERROR:", error);
-
-      const message =
-        error.response?.data?.message ||
-        "Failed to submit review.";
-
+      const message = error.response?.data?.message || "Failed to submit review.";
       toast.error(message);
     } finally {
       setSubmittingReview(false);
@@ -262,7 +217,6 @@ function ProductDetails() {
               <div className="skeleton-thumb skeleton-box" />
             </div>
           </div>
-
           <div className="skeleton-details-right">
             <div className="skeleton-line skeleton-line-detail-title" />
             <div className="skeleton-line skeleton-line-detail-price" />
@@ -277,31 +231,30 @@ function ProductDetails() {
 
   return (
     <div className="container product-details">
+      {/* YAHAN SEO TAGS LAGE HAIN */}
+      <SEO 
+        title={product.name}
+        description={product.description ? product.description.substring(0, 150) : "Buy premium quality clothing at Regal Choice."}
+        image={product.images?.[0] || product.image}
+        url={`/product/${product._id}`}
+        type="product"
+        productData={product}
+      />
+
       <div className="details-card">
         <div className="details-left">
           <div className="details-image-wrap">
-            <img
-              src={selectedImage}
-              alt={product.name}
-              className="details-image"
-            />
+            <img src={selectedImage} alt={product.name} className="details-image" />
           </div>
 
           <div className="thumbnail-row">
-            {(product.images?.length
-              ? product.images
-              : [product.image]
-            ).map((img, index) => (
+            {(product.images?.length ? product.images : [product.image]).map((img, index) => (
               <img
                 key={index}
                 src={img}
                 alt=""
                 onClick={() => setSelectedImage(img)}
-                className={
-                  selectedImage === img
-                    ? "thumbnail thumbnail-active"
-                    : "thumbnail"
-                }
+                className={selectedImage === img ? "thumbnail thumbnail-active" : "thumbnail"}
               />
             ))}
           </div>
@@ -309,10 +262,7 @@ function ProductDetails() {
 
         <div className="details-right">
           <h1>{product.name}</h1>
-
-          <h2 className="price">
-            ₹{product.price}
-          </h2>
+          <h2 className="price">₹{product.price}</h2>
 
           {product.numReviews > 0 ? (
             <div className="rating-summary">
@@ -320,18 +270,13 @@ function ProductDetails() {
                 {"★".repeat(Math.round(product.rating))}
                 {"☆".repeat(5 - Math.round(product.rating))}
               </span>
-              <span className="rating-value">
-                {product.rating.toFixed(1)}
-              </span>
+              <span className="rating-value">{product.rating.toFixed(1)}</span>
               <span className="rating-count">
-                ({product.numReviews}{" "}
-                {product.numReviews === 1 ? "review" : "reviews"})
+                ({product.numReviews} {product.numReviews === 1 ? "review" : "reviews"})
               </span>
             </div>
           ) : (
-            <p className="rating-summary rating-summary-empty">
-              No reviews yet
-            </p>
+            <p className="rating-summary rating-summary-empty">No reviews yet</p>
           )}
 
           <span className={`stock-badge-pill ${getStockInfo(product.stock).className}`}>
@@ -342,13 +287,8 @@ function ProductDetails() {
             <button className="rate-btn" onClick={handleRateButtonClick}>
               ⭐ Rate this product
             </button>
-
             <button
-              className={
-                isWishlisted
-                  ? "details-wishlist-btn active"
-                  : "details-wishlist-btn"
-              }
+              className={isWishlisted ? "details-wishlist-btn active" : "details-wishlist-btn"}
               onClick={handleToggleWishlist}
               disabled={togglingWishlist}
             >
@@ -359,16 +299,11 @@ function ProductDetails() {
           {showReviewForm && (
             <form className="review-form" onSubmit={handleSubmitReview}>
               <p className="review-form-label">Your Rating</p>
-
               <div className="star-picker">
                 {[1, 2, 3, 4, 5].map((star) => (
                   <span
                     key={star}
-                    className={
-                      star <= (hoverRating || reviewRating)
-                        ? "star-picker-icon filled"
-                        : "star-picker-icon"
-                    }
+                    className={star <= (hoverRating || reviewRating) ? "star-picker-icon filled" : "star-picker-icon"}
                     onClick={() => setReviewRating(star)}
                     onMouseEnter={() => setHoverRating(star)}
                     onMouseLeave={() => setHoverRating(0)}
@@ -386,20 +321,10 @@ function ProductDetails() {
               />
 
               <div className="review-form-actions">
-                <button
-                  type="button"
-                  className="review-cancel-btn"
-                  onClick={() => setShowReviewForm(false)}
-                  disabled={submittingReview}
-                >
+                <button type="button" className="review-cancel-btn" onClick={() => setShowReviewForm(false)} disabled={submittingReview}>
                   Cancel
                 </button>
-
-                <button
-                  type="submit"
-                  className="review-submit-btn"
-                  disabled={submittingReview}
-                >
+                <button type="submit" className="review-submit-btn" disabled={submittingReview}>
                   {submittingReview ? "Submitting..." : "Submit Review"}
                 </button>
               </div>
@@ -407,12 +332,9 @@ function ProductDetails() {
           )}
 
           <p className="delivery-note">Free Delivery within 3-5 days</p>
-
           <p className="category">
             Category: {product.category}
-            {product.sku && (
-              <span className="sku-text"> · SKU: {product.sku}</span>
-            )}
+            {product.sku && <span className="sku-text"> · SKU: {product.sku}</span>}
           </p>
 
           <div className="description description-markdown">
@@ -420,55 +342,17 @@ function ProductDetails() {
           </div>
 
           <div className="quantity-selector">
-            <button
-              className="qty-btn"
-              onClick={() =>
-                quantity > 1 &&
-                setQuantity(quantity - 1)
-              }
-            >
-              −
-            </button>
-
-            <span className="qty-value">
-              {quantity}
-            </span>
-
-            <button
-              className="qty-btn"
-              onClick={() =>
-                quantity < product.stock &&
-                setQuantity(quantity + 1)
-              }
-              disabled={quantity >= product.stock}
-            >
-              +
-            </button>
+            <button className="qty-btn" onClick={() => quantity > 1 && setQuantity(quantity - 1)}>−</button>
+            <span className="qty-value">{quantity}</span>
+            <button className="qty-btn" onClick={() => quantity < product.stock && setQuantity(quantity + 1)} disabled={quantity >= product.stock}>+</button>
           </div>
 
           <div className="details-buttons">
-            <button
-              className="btn-outline"
-              onClick={handleAddToCartClick}
-              disabled={addingToCart || buyingNow || product.stock <= 0}
-            >
-              {product.stock <= 0
-                ? "Out of Stock"
-                : addingToCart
-                ? "Adding..."
-                : "Add To Cart"}
+            <button className="btn-outline" onClick={handleAddToCartClick} disabled={addingToCart || buyingNow || product.stock <= 0}>
+              {product.stock <= 0 ? "Out of Stock" : addingToCart ? "Adding..." : "Add To Cart"}
             </button>
-
-            <button
-              className="btn-solid"
-              onClick={handleBuyNowClick}
-              disabled={addingToCart || buyingNow || product.stock <= 0}
-            >
-              {product.stock <= 0
-                ? "Out of Stock"
-                : buyingNow
-                ? "Processing..."
-                : "Buy Now"}
+            <button className="btn-solid" onClick={handleBuyNowClick} disabled={addingToCart || buyingNow || product.stock <= 0}>
+              {product.stock <= 0 ? "Out of Stock" : buyingNow ? "Processing..." : "Buy Now"}
             </button>
           </div>
         </div>
@@ -476,14 +360,10 @@ function ProductDetails() {
 
       <div className="reviews-section">
         <h2 className="reviews-section-title">
-          Customer Reviews
-          {product.numReviews > 0 && ` (${product.numReviews})`}
+          Customer Reviews {product.numReviews > 0 && ` (${product.numReviews})`}
         </h2>
-
         {product.reviews?.length === 0 ? (
-          <p className="reviews-empty">
-            No reviews yet. Be the first to review this product!
-          </p>
+          <p className="reviews-empty">No reviews yet. Be the first to review this product!</p>
         ) : (
           <div className="reviews-list">
             {product.reviews?.map((review) => (
@@ -495,16 +375,10 @@ function ProductDetails() {
                     {"☆".repeat(5 - review.rating)}
                   </span>
                 </div>
-
-                {review.comment && (
-                  <p className="review-comment">{review.comment}</p>
-                )}
-
+                {review.comment && <p className="review-comment">{review.comment}</p>}
                 <p className="review-date">
                   {new Date(review.createdAt).toLocaleDateString("en-IN", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
+                    day: "numeric", month: "short", year: "numeric",
                   })}
                 </p>
               </div>
@@ -516,24 +390,12 @@ function ProductDetails() {
       {!loadingRelated && relatedProducts.length > 0 && (
         <div className="related-products-section">
           <h2 className="related-products-title">You May Also Like</h2>
-
           <div className="related-products-grid">
             {relatedProducts.map((item) => (
-              <Link
-                to={`/product/${item._id}`}
-                key={item._id}
-                className="related-product-card"
-              >
+              <Link to={`/product/${item._id}`} key={item._id} className="related-product-card">
                 <div className="related-product-image-wrap">
-                  {item.image && (
-                    <img
-                      src={item.image}
-                      alt={item.name}
-                      className="related-product-image"
-                    />
-                  )}
+                  {item.image && <img src={item.image} alt={item.name} className="related-product-image" loading="lazy" />}
                 </div>
-
                 <div className="related-product-body">
                   <h3 className="related-product-name">{item.name}</h3>
                   <p className="related-product-price">₹{item.price}</p>

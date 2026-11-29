@@ -1,23 +1,111 @@
+// ============================================================
+// FILE: ecommerce-backend/server.js
+// Regal Choice — production-hardened Express server
+// Express 5 compatible (express-mongo-sanitize removed)
+// ============================================================
+
 const express = require("express");
 const cors = require("cors");
 const path = require("path");
+const helmet = require("helmet");
+const rateLimit = require("express-rate-limit");
+const hpp = require("hpp");
+const compression = require("compression");
+
 require("dotenv").config();
+
 const connectDB = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const productRoutes = require("./routes/productRoutes");
 const cartRoutes = require("./routes/cartRoutes");
 const orderRoutes = require("./routes/orderRoutes");
-const uploadRoutes = require("./routes/uploadRoutes");
 const wishlistRoutes = require("./routes/wishlistRoutes");
 const couponRoutes = require("./routes/couponRoutes");
 const userRoutes = require("./routes/userRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
-// 👇 NEW
 const paymentRoutes = require("./routes/paymentRoutes");
+
+// ---------- ENV VALIDATION ----------
+const requiredEnv = [
+  "MONGO_URI",
+  "JWT_SECRET",
+  "RAZORPAY_KEY_ID",
+  "RAZORPAY_KEY_SECRET",
+  "CLOUDINARY_CLOUD_NAME",
+  "CLOUDINARY_API_KEY",
+  "CLOUDINARY_API_SECRET",
+  "RESEND_API_KEY",
+];
+const missing = requiredEnv.filter((k) => !process.env[k]);
+if (missing.length) {
+  console.error("❌ MISSING ENV:", missing.join(", "));
+  process.exit(1);
+}
+if (process.env.JWT_SECRET.length < 32) {
+  console.error("❌ JWT_SECRET too short (<32 chars). Generate one:");
+  console.error('   node -e "console.log(require(\'crypto\').randomBytes(64).toString(\'hex\'))"');
+  process.exit(1);
+}
+
 connectDB();
 const app = express();
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
 
-// Websites that are allowed to call this API
+// ---------- SECURITY HEADERS ----------
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      useDefaults: true,
+      directives: {
+        "default-src": ["'self'"],
+        "script-src": ["'self'", "https://checkout.razorpay.com", "'unsafe-inline'"],
+        "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        "font-src": ["'self'", "https://fonts.gstatic.com", "data:"],
+        "img-src": [
+          "'self'",
+          "data:",
+          "blob:",
+          "https://res.cloudinary.com",
+          "https://*.cloudinary.com",
+        ],
+        "connect-src": [
+          "'self'",
+          "https://api.razorpay.com",
+          "https://lumberjack.razorpay.com",
+          "https://res.cloudinary.com",
+          "https://regalchoice.fashion",
+          "https://www.regalchoice.fashion",
+          "https://regal-choice.vercel.app",
+        ],
+        "frame-src": [
+          "'self'",
+          "https://api.razorpay.com",
+          "https://checkout.razorpay.com",
+        ],
+        "object-src": ["'none'"],
+        "base-uri": ["'self'"],
+        "form-action": ["'self'"],
+        "frame-ancestors": ["'none'"],
+        "upgrade-insecure-requests": [],
+      },
+    },
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+    hsts: { maxAge: 31536000, includeSubDomains: true, preload: true },
+  })
+);
+
+app.use((req, res, next) => {
+  res.setHeader(
+    "Permissions-Policy",
+    'camera=(), microphone=(), geolocation=(), payment=(self "https://checkout.razorpay.com"), interest-cohort=()'
+  );
+  next();
+});
+
+// ---------- CORS ----------
 const allowedOrigins = [
   "https://regalchoice.fashion",
   "https://www.regalchoice.fashion",
@@ -29,42 +117,144 @@ const allowedOrigins = [
 app.use(
   cors({
     origin: function (origin, callback) {
-      // allow requests with no origin (Postman, server-to-server, etc.)
-      if (!origin || allowedOrigins.includes(origin)) {
-        callback(null, true);
-      } else {
-        console.log("CORS blocked origin:", origin);
-        callback(new Error("Not allowed by CORS"));
-      }
+      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+      console.warn("CORS blocked:", origin);
+      callback(new Error("Not allowed by CORS"));
     },
     credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    maxAge: 86400,
   })
 );
 
-app.use(express.json());
+// ---------- BODY / SANITIZE ----------
+// 50kb limit — admin product forms can be larger than 10kb.
+app.use(express.json({ limit: "50kb" }));
+app.use(express.urlencoded({ extended: true, limit: "50kb" }));
+
+// Express 5 compatible NoSQL-injection blocker.
+// express-mongo-sanitize@2.x crashes on Express 5 (req.query is getter-only).
+// We sanitise body + params only; query is read-only and our controllers
+// treat req.query.keyword as a string, so no injection is possible there.
+const sanitizeObject = (obj) => {
+  if (obj && typeof obj === "object") {
+    for (const key of Object.keys(obj)) {
+      if (key.startsWith("$") || key.includes(".")) {
+        delete obj[key];
+      } else {
+        sanitizeObject(obj[key]);
+      }
+    }
+  }
+  return obj;
+};
+
+app.use((req, res, next) => {
+  if (req.body) sanitizeObject(req.body);
+  if (req.params) sanitizeObject(req.params);
+  next();
+});
+
+app.use(hpp());
+app.use(compression());
+
+// ---------- STATIC ----------
 app.use(
   "/uploads",
-  express.static(
-    path.join(__dirname, "uploads")
-  )
+  express.static(path.join(__dirname, "uploads"), {
+    dotfiles: "deny",
+    index: false,
+    maxAge: "7d",
+  })
 );
-app.use("/api/auth", authRoutes);
+
+// ---------- RATE LIMITERS ----------
+const globalLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 200,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many requests, slow down." },
+});
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many login attempts. Try again in 15 minutes." },
+});
+
+const paymentLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many payment requests. Please wait." },
+});
+
+app.use("/api", globalLimiter);
+
+// ---------- ROUTES ----------
+app.use("/api/auth", authLimiter, authRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/cart", cartRoutes);
 app.use("/api/orders", orderRoutes);
-app.use("/api/upload", uploadRoutes);
 app.use("/api/wishlist", wishlistRoutes);
 app.use("/api/coupons", couponRoutes);
 app.use("/api/users", userRoutes);
 app.use("/api/dashboard", dashboardRoutes);
-// 👇 NEW
-app.use("/api/payment", paymentRoutes);
+app.use("/api/payment", paymentLimiter, paymentRoutes);
+
 app.get("/", (req, res) => {
-  res.send("Ecommerce API Running");
+  res.json({ message: "Regal Choice API", status: "ok" });
 });
+
+// ---------- 404 ----------
+app.use((req, res) => {
+  res.status(404).json({ message: "Route not found" });
+});
+
+// ---------- ERROR HANDLER ----------
+app.use((err, req, res, next) => {
+  console.error("UNHANDLED:", err.message);
+  if (res.headersSent) return next(err);
+
+  if (err.message === "Not allowed by CORS") {
+    return res.status(403).json({ message: "Origin not allowed" });
+  }
+  if (err.name === "ValidationError") {
+    return res
+      .status(400)
+      .json({ message: "Validation failed", fields: Object.keys(err.errors || {}) });
+  }
+  if (err.name === "CastError") {
+    return res.status(400).json({ message: "Invalid resource id" });
+  }
+  if (err.name === "JsonWebTokenError" || err.name === "TokenExpiredError") {
+    return res.status(401).json({ message: "Invalid or expired token" });
+  }
+
+  const status = err.statusCode || err.status || 500;
+  res.status(status).json({
+    message:
+      process.env.NODE_ENV === "production"
+        ? "Something went wrong"
+        : err.message,
+    ...(process.env.NODE_ENV !== "production" && { stack: err.stack }),
+  });
+});
+
+// ---------- BOOT ----------
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
-  console.log(
-    `Server running on port ${PORT}`
-  );
+  console.log(`✅ Server running on port ${PORT}`);
+  console.log(`   Environment: ${process.env.NODE_ENV || "development"}`);
+});
+
+process.on("unhandledRejection", (r) => console.error("UNHANDLED REJECTION:", r));
+process.on("uncaughtException", (e) => {
+  console.error("UNCAUGHT:", e);
+  process.exit(1);
 });

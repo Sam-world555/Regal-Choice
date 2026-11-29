@@ -1,37 +1,47 @@
+// FILE: frontend/src/App.jsx
 import { API_URL } from "./config";
-import { useEffect, useRef, useState, useMemo } from "react";
+import { useEffect, useRef, useState, useMemo, lazy, Suspense } from "react";
 import axios from "axios";
 import "./App.css";
 import "react-toastify/dist/ReactToastify.css";
 import "./components/Skeleton.css";
 import { toast } from "react-toastify";
-import Cart from "./Cart";
-import Orders from "./Orders";
-import OrderDetails from "./OrderDetails";
-import Login from "./Login";
-import ForgotPassword from "./ForgotPassword";
-import LoginWithOTP from "./LoginWithOTP";
-import Register from "./Register";
-import AdminLayout from "./admin/AdminLayout";
-import AdminDashboard from "./admin/AdminDashboard";
-import AdminProducts from "./admin/AdminProducts";
-import AdminOrders from "./admin/AdminOrders";
-import AdminOrderDetails from "./admin/AdminOrderDetails";
-import AdminReviews from "./admin/AdminReviews";
-import AdminCoupons from "./admin/AdminCoupons";
-import AdminUsers from "./admin/AdminUsers";
-import AdminProfile from "./admin/AdminProfile";
 import Navbar from "./Navbar";
-import ProductDetails from "./ProductDetails";
-import Checkout from "./Checkout";
+import Footer from "./Footer"; // <-- FOOTER IMPORT
 import ProductSkeleton from "./components/ProductSkeleton";
 import ProductCarousel from "./components/ProductCarousel";
-import Wishlist from "./Wishlist";
-import Profile from "./Profile";
+import SEO from "./components/SEO";
 import "./Wishlist.css";
 import "./Carousel.css";
 import "./SearchSuggestions.css";
 import { Routes, Route, Link, useNavigate } from "react-router-dom";
+
+// Trust Pages Import
+import { About, Contact, Privacy, Terms, Shipping, Returns } from "./TrustPages";
+
+// --- LAZY LOADING ROUTES ---
+const Cart = lazy(() => import("./Cart"));
+const Orders = lazy(() => import("./Orders"));
+const OrderDetails = lazy(() => import("./OrderDetails"));
+const Login = lazy(() => import("./Login"));
+const ForgotPassword = lazy(() => import("./ForgotPassword"));
+const LoginWithOTP = lazy(() => import("./LoginWithOTP"));
+const Register = lazy(() => import("./Register"));
+const ProductDetails = lazy(() => import("./ProductDetails"));
+const Checkout = lazy(() => import("./Checkout"));
+const Wishlist = lazy(() => import("./Wishlist"));
+const Profile = lazy(() => import("./Profile"));
+
+// Admin routes lazy load
+const AdminLayout = lazy(() => import("./admin/AdminLayout"));
+const AdminDashboard = lazy(() => import("./admin/AdminDashboard"));
+const AdminProducts = lazy(() => import("./admin/AdminProducts"));
+const AdminOrders = lazy(() => import("./admin/AdminOrders"));
+const AdminOrderDetails = lazy(() => import("./admin/AdminOrderDetails"));
+const AdminReviews = lazy(() => import("./admin/AdminReviews"));
+const AdminCoupons = lazy(() => import("./admin/AdminCoupons"));
+const AdminUsers = lazy(() => import("./admin/AdminUsers"));
+const AdminProfile = lazy(() => import("./admin/AdminProfile"));
 
 function getStockInfo(stock) {
   if (!stock || stock <= 0) {
@@ -172,6 +182,12 @@ function Home() {
   return (
     <div className="container">
       
+      <SEO 
+        title="Home" 
+        description="Shop the latest premium oversized t-shirts and trousers at Regal Choice. Free shipping on orders above ₹999."
+        url="/"
+      />
+
       {/* 1. Hero Section */}
       <div className="brand-header">
         <p className="brand-eyebrow">Est. Tailored Goods</p>
@@ -247,25 +263,20 @@ function Home() {
         </div>
       </div>
 
-      {/* 2. Trust Strip Wrapper (Marquee ke liye 3 sets duplicate) */}
+      {/* 2. Trust Strip Wrapper */}
       <div className="trust-strip-wrapper">
         <div className="trust-strip">
-          
-          {/* SET 1 */}
           <div className="trust-item"><strong>Free Shipping</strong><span>On orders above ₹999</span></div>
           <div className="trust-item"><strong>Easy Returns</strong><span>7 Days Return Policy</span></div>
           <div className="trust-item"><strong>Secure Payments</strong><span>100% Safe Checkout</span></div>
           
-          {/* SET 2 */}
           <div className="trust-item"><strong>Free Shipping</strong><span>On orders above ₹999</span></div>
           <div className="trust-item"><strong>Easy Returns</strong><span>7 Days Return Policy</span></div>
           <div className="trust-item"><strong>Secure Payments</strong><span>100% Safe Checkout</span></div>
 
-          {/* SET 3 */}
           <div className="trust-item"><strong>Free Shipping</strong><span>On orders above ₹999</span></div>
           <div className="trust-item"><strong>Easy Returns</strong><span>7 Days Return Policy</span></div>
           <div className="trust-item"><strong>Secure Payments</strong><span>100% Safe Checkout</span></div>
-
         </div>
       </div>
 
@@ -354,30 +365,44 @@ function App() {
   return (
     <>
       <Navbar />
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/cart" element={<Cart />} />
-        <Route path="/wishlist" element={<Wishlist />} />
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/checkout" element={<Checkout />} />
-        <Route path="/orders" element={<Orders />} />
-        <Route path="/orders/:id" element={<OrderDetails />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/forgot-password" element={<ForgotPassword />} />
-        <Route path="/login-otp" element={<LoginWithOTP />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/admin" element={<AdminLayout />}>
-          <Route index element={<AdminDashboard />} />
-          <Route path="products" element={<AdminProducts />} />
-          <Route path="orders" element={<AdminOrders />} />
-          <Route path="orders/:id" element={<AdminOrderDetails />} />
-          <Route path="reviews" element={<AdminReviews />} />
-          <Route path="coupons" element={<AdminCoupons />} />
-          <Route path="users" element={<AdminUsers />} />
-          <Route path="profile" element={<AdminProfile />} />
-        </Route>
-        <Route path="/product/:id" element={<ProductDetails />} />
-      </Routes>
+      <Suspense fallback={<div style={{ textAlign: "center", padding: "100px", fontSize: "18px" }}>Loading Regal Choice...</div>}>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/cart" element={<Cart />} />
+          <Route path="/wishlist" element={<Wishlist />} />
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/checkout" element={<Checkout />} />
+          <Route path="/orders" element={<Orders />} />
+          <Route path="/orders/:id" element={<OrderDetails />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/login-otp" element={<LoginWithOTP />} />
+          <Route path="/register" element={<Register />} />
+          
+          {/* --- TRUST PAGES ROUTES --- */}
+          <Route path="/about" element={<About />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/privacy-policy" element={<Privacy />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/shipping-policy" element={<Shipping />} />
+          <Route path="/return-policy" element={<Returns />} />
+          
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<AdminDashboard />} />
+            <Route path="products" element={<AdminProducts />} />
+            <Route path="orders" element={<AdminOrders />} />
+            <Route path="orders/:id" element={<AdminOrderDetails />} />
+            <Route path="reviews" element={<AdminReviews />} />
+            <Route path="coupons" element={<AdminCoupons />} />
+            <Route path="users" element={<AdminUsers />} />
+            <Route path="profile" element={<AdminProfile />} />
+          </Route>
+          <Route path="/product/:id" element={<ProductDetails />} />
+        </Routes>
+      </Suspense>
+      
+      {/* FOOTER YAHAN ADD HAI */}
+      <Footer />
     </>
   );
 }
