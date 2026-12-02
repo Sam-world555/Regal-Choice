@@ -129,25 +129,18 @@ function AdminOrderDetails() {
 
         <h3 className="admin-subheading">🛍 Products</h3>
 
-        {/* Products List Fixed Layout */}
         <div className="admin-order-items">
           {order.items.map((item) => (
             <div key={item._id} className="admin-order-item">
               <img
-                src={
-                  item.product?.images?.[0] ||
-                  item.product?.image ||
-                  "/no-image.png"
-                }
+                src={item.product?.images?.[0] || item.product?.image || "/no-image.png"}
                 alt={item.product?.name}
                 className="admin-order-item-image"
               />
-
               <div className="admin-order-item-info">
                 <h4>{item.product?.name}</h4>
                 <p>₹{Number(item.product?.price || 0).toLocaleString()} × {item.quantity}</p>
               </div>
-
               <div className="admin-order-item-total">
                 <p>₹{(Number(item.product?.price || 0) * item.quantity).toLocaleString()}</p>
               </div>

@@ -1,36 +1,56 @@
 import { API_URL } from "../config";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
-import { useNavigate } from "react-router-dom";
 import "../Admin.css";
 import { toast } from "react-toastify";
 
-function AdminOrders() {
+function AdminOrderDetails() {
+  const { id } = useParams();
   const navigate = useNavigate();
 
-  const [orders, setOrders] = useState([]);
+  const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  const [updating, setUpdating] = useState(false);
 
-  const fetchOrders = async () => {
+  const fetchOrder = async () => {
     try {
       setLoading(true);
       const token = sessionStorage.getItem("token");
-      const response = await axios.get(API_URL + "/api/orders", {
+      const { data } = await axios.get(`${API_URL}/api/orders/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      setOrders(response.data);
+      setOrder(data);
     } catch (error) {
       console.log(error);
-      toast.error("Failed to load orders.");
+      toast.error("Failed to load order.");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchOrders();
-  }, []);
+    fetchOrder();
+  }, [id]);
+
+  const handleStatusChange = async (status) => {
+    try {
+      setUpdating(true);
+      const token = sessionStorage.getItem("token");
+      await axios.put(
+        `${API_URL}/api/orders/${id}/status`,
+        { status },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      toast.success("Order Status Updated!");
+      await fetchOrder();
+    } catch (error) {
+      console.log(error);
+      toast.error("Failed to update status");
+    } finally {
+      setUpdating(false);
+    }
+  };
 
   const getStatusClass = (status) => {
     switch (status) {
@@ -42,94 +62,94 @@ function AdminOrders() {
     }
   };
 
-  const sortedOrders = useMemo(
-    () => [...orders].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
-    [orders]
-  );
+  if (loading) {
+    return <p className="empty-note">Loading order...</p>;
+  }
 
-  const visibleOrders = useMemo(() => {
-    if (!search.trim()) return sortedOrders;
-    const term = search.trim().toLowerCase();
-    return sortedOrders.filter((order) => {
-      const idMatch = order._id.toLowerCase().includes(term);
-      const nameMatch = order.items.some((item) =>
-        item.product?.name?.toLowerCase().includes(term)
-      );
-      const customerMatch =
-        order.user?.name?.toLowerCase().includes(term) ||
-        order.user?.email?.toLowerCase().includes(term);
-      return idMatch || nameMatch || customerMatch;
-    });
-  }, [sortedOrders, search]);
+  if (!order) {
+    return (
+      <>
+        <p className="empty-note">Order not found.</p>
+        <button className="order-back-link" onClick={() => navigate("/admin/orders")}>
+          ← Back to All Orders
+        </button>
+      </>
+    );
+  }
 
   return (
     <>
-      <h2 className="section-title">
-        All Orders{orders.length > 0 && ` (${orders.length})`}
-      </h2>
+      <button className="order-back-link" onClick={() => navigate("/admin/orders")}>
+        ← Back to All Orders
+      </button>
 
-      {!loading && orders.length > 0 && (
-        <input
-          type="text"
-          placeholder="Search by Order ID, customer, or product..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="orders-search-input"
-        />
-      )}
-
-      {loading ? (
-        <p className="empty-note">Loading orders...</p>
-      ) : orders.length === 0 ? (
-        <p className="empty-note">No orders yet.</p>
-      ) : visibleOrders.length === 0 ? (
-        <p className="empty-note">No orders match your search.</p>
-      ) : (
-        <div className="admin-orders-list">
-          {visibleOrders.map((order) => {
-            const firstItem = order.items[0];
-            const extraCount = order.items.length - 1;
-
-            return (
-              <div
-                key={order._id}
-                className="admin-order-row"
-                onClick={() => navigate(`/admin/orders/${order._id}`)}
-              >
-                <img
-                  src={firstItem?.product?.images?.[0] || firstItem?.product?.image || "/no-image.png"}
-                  alt={firstItem?.product?.name}
-                  className="admin-order-thumb"
-                />
-
-                <div className="admin-order-info">
-                  <h3 className="admin-order-title">
-                    {firstItem?.product?.name}
-                    {extraCount > 0 && (
-                      <span className="admin-order-extra"> +{extraCount} more</span>
-                    )}
-                  </h3>
-                  <p className="admin-order-meta">
-                    Order #{order._id.slice(-6)} · {order.user?.name || "Unknown"}
-                  </p>
-                  <p className="admin-order-price">
-                    ₹{Number(order.totalPrice || 0).toLocaleString()}
-                  </p>
-                </div>
-
-                <div className="admin-order-status-wrap">
-                  <span className={getStatusClass(order.status)}>
-                    {order.status}
-                  </span>
-                  <span className="admin-order-arrow">›</span>
-                </div>
-              </div>
-            );
-          })}
+      <div className="admin-order-card">
+        <div className="admin-order-header">
+          <h2>📦 Order #{order._id.slice(-6)}</h2>
+          <span className={getStatusClass(order.status)}>{order.status}</span>
         </div>
-      )}
+
+        <div className="admin-order-controls">
+          <label className="status-label">
+            Update Status:
+            <select
+              value={order.status}
+              onChange={(e) => handleStatusChange(e.target.value)}
+              className="status-select"
+              disabled={updating}
+            >
+              <option value="Pending">Pending</option>
+              <option value="Processing">Processing</option>
+              <option value="Shipped">Shipped</option>
+              <option value="Delivered">Delivered</option>
+              <option value="Cancelled">Cancelled</option>
+            </select>
+            {updating && <span className="status-updating-text">Updating...</span>}
+          </label>
+        </div>
+
+        <p className="admin-order-total">
+          <strong>Total:</strong> ₹{Number(order.totalPrice || 0).toLocaleString()}
+        </p>
+
+        <hr className="admin-divider" />
+
+        <h3 className="admin-subheading">👤 Customer Details</h3>
+
+        <div className="admin-address-grid">
+          <p><strong>Name:</strong> {order.shippingAddress?.fullName}</p>
+          <p><strong>Mobile:</strong> {order.shippingAddress?.mobile}</p>
+          <p><strong>Address:</strong> {order.shippingAddress?.address}</p>
+          <p><strong>City:</strong> {order.shippingAddress?.city}</p>
+          <p><strong>State:</strong> {order.shippingAddress?.state}</p>
+          <p><strong>Pincode:</strong> {order.shippingAddress?.pincode}</p>
+        </div>
+
+        <hr className="admin-divider" />
+
+        <h3 className="admin-subheading">🛍 Products</h3>
+
+        <div className="admin-order-items">
+          {order.items.map((item) => (
+            <div key={item._id} className="admin-order-item">
+              <img
+                src={item.product?.images?.[0] || item.product?.image || "/no-image.png"}
+                alt={item.product?.name}
+                className="admin-order-item-image"
+              />
+              <div className="admin-order-item-info">
+                <h4>{item.product?.name}</h4>
+                <p>₹{Number(item.product?.price || 0).toLocaleString()} × {item.quantity}</p>
+              </div>
+              <div className="admin-order-item-total">
+                <p>₹{(Number(item.product?.price || 0) * item.quantity).toLocaleString()}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </>
   );
 }
 
-export default AdminOrders;
+export default AdminOrderDetails;
