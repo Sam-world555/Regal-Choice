@@ -17,13 +17,29 @@ function AdminOrderDetails() {
     try {
       setLoading(true);
       const token = sessionStorage.getItem("token");
+      
+      if (!token) {
+        toast.error("Please login again.");
+        navigate("/login");
+        return;
+      }
+
       const { data } = await axios.get(`${API_URL}/api/orders/${id}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
+      
       setOrder(data);
     } catch (error) {
-      console.log(error);
-      toast.error("Failed to load order.");
+      console.error("Fetch Order Error:", error);
+      // Agar backend 500 error de raha hai ya order nahi mila
+      if (error.response && error.response.status === 500) {
+        toast.error("Server error. Order details could not be loaded.");
+      } else if (error.response && error.response.status === 404) {
+        toast.error("Order not found in database.");
+      } else {
+        toast.error("Failed to load order. Check your connection.");
+      }
+      setOrder(null);
     } finally {
       setLoading(false);
     }
@@ -43,7 +59,11 @@ function AdminOrderDetails() {
         { headers: { Authorization: `Bearer ${token}` } }
       );
       toast.success("Order Status Updated!");
-      await fetchOrder();
+      // Refresh order data
+      const { data } = await axios.get(`${API_URL}/api/orders/${id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setOrder(data);
     } catch (error) {
       console.log(error);
       toast.error("Failed to update status");
@@ -63,22 +83,25 @@ function AdminOrderDetails() {
   };
 
   if (loading) {
-    return <p className="empty-note">Loading order...</p>;
+    return <div className="admin-page-wrapper"><p className="empty-note">Loading order details...</p></div>;
   }
 
   if (!order) {
     return (
-      <>
-        <p className="empty-note">Order not found.</p>
+      <div className="admin-page-wrapper">
         <button className="order-back-link" onClick={() => navigate("/admin/orders")}>
           ← Back to All Orders
         </button>
-      </>
+        <div className="admin-panel" style={{ textAlign: "center", padding: "50px" }}>
+          <h2 className="panel-title">Order Not Found</h2>
+          <p className="empty-note">The order you are looking for does not exist or has been deleted.</p>
+        </div>
+      </div>
     );
   }
 
   return (
-    <>
+    <div className="admin-page-wrapper">
       <button className="order-back-link" onClick={() => navigate("/admin/orders")}>
         ← Back to All Orders
       </button>
@@ -148,7 +171,7 @@ function AdminOrderDetails() {
           ))}
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
