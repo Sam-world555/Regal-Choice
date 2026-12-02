@@ -391,3 +391,121 @@
     width: 100%;
   }
 }
+/* =========================================
+   ADMIN REVIEWS PAGE PREMIUM FIX
+========================================= */
+
+.admin-reviews-toolbar {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.admin-reviews-search,
+.admin-reviews-filter,
+.admin-reviews-sort {
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 14px;
+  outline: none;
+  background: #fff;
+}
+
+.admin-reviews-search {
+  flex: 2;
+  min-width: 250px;
+}
+
+.admin-reviews-filter,
+.admin-reviews-sort {
+  flex: 1;
+  min-width: 150px;
+  cursor: pointer;
+}
+
+.admin-reviews-search:focus,
+.admin-reviews-filter:focus,
+.admin-reviews-sort:focus {
+  border-color: var(--wine);
+}
+
+.admin-reviews-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.admin-review-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 20px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.02);
+}
+
+.admin-review-product-image {
+  width: 70px;
+  height: 70px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+}
+
+.admin-review-card-body {
+  flex: 1;
+}
+
+.admin-review-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.admin-review-product-name {
+  font-family: 'Playfair Display', serif;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.admin-review-row-stars {
+  color: var(--gold);
+  font-size: 16px;
+}
+
+.admin-review-user {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+
+.admin-review-row-comment {
+  font-size: 14px;
+  color: var(--ink);
+  line-height: 1.5;
+  background: var(--paper);
+  padding: 10px;
+  border-radius: 4px;
+}
+
+.admin-review-delete-btn {
+  padding: 8px 16px;
+  background: #dc2626;
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.admin-review-delete-btn:hover {
+  background: #b91c1c;
+}
