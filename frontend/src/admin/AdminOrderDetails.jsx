@@ -29,9 +29,11 @@ function AdminOrderDetails() {
       
       setOrder(data);
     } catch (error) {
-      console.error("Error fetching order:", error);
-      // Agar backend 500 error de raha hai ya order nahi mila
-      toast.error(error.response?.data?.message || "Failed to load order. It may have been deleted.");
+      console.error("Fetch Order Error:", error);
+      
+      // If backend gives 404 or any error, show message instead of crashing
+      const message = error.response?.data?.message || "Failed to load order. It may have been deleted.";
+      toast.error(message);
       setOrder(null);
     } finally {
       setLoading(false);

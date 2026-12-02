@@ -1,4 +1,5 @@
 // FILE: ecommerce-backend/controllers/orderController.js
+const mongoose = require("mongoose"); // <-- NEW: Added for ID validation
 const Order = require("../models/Order");
 const Cart = require("../models/Cart");
 const Coupon = require("../models/Coupon");
@@ -99,7 +100,6 @@ const createOrder = async (req, res) => {
   }
 };
 
-// (Baaki getMyOrders, getOrderById, getAllOrders, updateOrderStatus waisa hi rahega, no changes needed)
 const getMyOrders = async (req, res) => {
   try {
     const orders = await Order.find({ user: req.user._id }).populate("items.product");
@@ -111,16 +111,22 @@ const getMyOrders = async (req, res) => {
 
 const getOrderById = async (req, res) => {
   try {
+    // 1. FIX: Validate ID to prevent 500 CastError
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({ message: "Order not found (Invalid ID format)" });
+    }
+
     const order = await Order.findById(req.params.id).populate("user", "name email").populate("items.product");
     if (!order) return res.status(404).json({ message: "Order not found" });
 
-    const isOwner = order.user._id.toString() === req.user._id.toString();
+    const isOwner = order.user && order.user._id.toString() === req.user._id.toString();
     const isAdmin = req.user.role === "admin";
 
     if (!isOwner && !isAdmin) return res.status(403).json({ message: "Not authorized to view this order" });
 
     res.status(200).json(order);
   } catch (error) {
+    console.log("GET ORDER BY ID ERROR:", error);
     res.status(500).json({ message: error.message });
   }
 };
