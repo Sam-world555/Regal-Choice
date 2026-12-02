@@ -19,7 +19,6 @@ function AdminOrderDetails() {
       const token = sessionStorage.getItem("token");
       
       if (!token) {
-        toast.error("Please login again.");
         navigate("/login");
         return;
       }
@@ -30,15 +29,9 @@ function AdminOrderDetails() {
       
       setOrder(data);
     } catch (error) {
-      console.error("Fetch Order Error:", error);
+      console.error("Error fetching order:", error);
       // Agar backend 500 error de raha hai ya order nahi mila
-      if (error.response && error.response.status === 500) {
-        toast.error("Server error. Order details could not be loaded.");
-      } else if (error.response && error.response.status === 404) {
-        toast.error("Order not found in database.");
-      } else {
-        toast.error("Failed to load order. Check your connection.");
-      }
+      toast.error(error.response?.data?.message || "Failed to load order. It may have been deleted.");
       setOrder(null);
     } finally {
       setLoading(false);
@@ -59,11 +52,7 @@ function AdminOrderDetails() {
         { headers: { Authorization: `Bearer ${token}` } }
       );
       toast.success("Order Status Updated!");
-      // Refresh order data
-      const { data } = await axios.get(`${API_URL}/api/orders/${id}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setOrder(data);
+      await fetchOrder();
     } catch (error) {
       console.log(error);
       toast.error("Failed to update status");
