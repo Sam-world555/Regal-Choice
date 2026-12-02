@@ -15,18 +15,10 @@ function AdminOrders() {
   const fetchOrders = async () => {
     try {
       setLoading(true);
-
       const token = sessionStorage.getItem("token");
-
-      const response = await axios.get(
-        API_URL + "/api/orders",
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
+      const response = await axios.get(API_URL + "/api/orders", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
       setOrders(response.data);
     } catch (error) {
       console.log(error);
@@ -42,32 +34,22 @@ function AdminOrders() {
 
   const getStatusClass = (status) => {
     switch (status) {
-      case "Delivered":
-        return "status-pill status-delivered";
-      case "Shipped":
-        return "status-pill status-shipped";
-      case "Processing":
-        return "status-pill status-processing";
-      case "Cancelled":
-        return "status-pill status-cancelled";
-      default:
-        return "status-pill status-pending";
+      case "Delivered": return "status-pill status-delivered";
+      case "Shipped": return "status-pill status-shipped";
+      case "Processing": return "status-pill status-processing";
+      case "Cancelled": return "status-pill status-cancelled";
+      default: return "status-pill status-pending";
     }
   };
 
   const sortedOrders = useMemo(
-    () =>
-      [...orders].sort(
-        (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
-      ),
+    () => [...orders].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
     [orders]
   );
 
   const visibleOrders = useMemo(() => {
     if (!search.trim()) return sortedOrders;
-
     const term = search.trim().toLowerCase();
-
     return sortedOrders.filter((order) => {
       const idMatch = order._id.toLowerCase().includes(term);
       const nameMatch = order.items.some((item) =>
@@ -103,53 +85,45 @@ function AdminOrders() {
       ) : visibleOrders.length === 0 ? (
         <p className="empty-note">No orders match your search.</p>
       ) : (
-        <div className="orders-list">
+        <div className="admin-orders-list">
           {visibleOrders.map((order) => {
             const firstItem = order.items[0];
             const extraCount = order.items.length - 1;
 
             return (
-              <button
+              <div
                 key={order._id}
-                className="order-row"
+                className="admin-order-row"
                 onClick={() => navigate(`/admin/orders/${order._id}`)}
               >
                 <img
-                  src={
-                    firstItem?.product?.images?.[0] ||
-                    firstItem?.product?.image ||
-                    "/no-image.png"
-                  }
+                  src={firstItem?.product?.images?.[0] || firstItem?.product?.image || "/no-image.png"}
                   alt={firstItem?.product?.name}
-                  className="order-row-image"
+                  className="admin-order-thumb"
                 />
 
-                <div className="order-row-body">
-                  <h3 className="order-row-title">
+                <div className="admin-order-info">
+                  <h3 className="admin-order-title">
                     {firstItem?.product?.name}
                     {extraCount > 0 && (
-                      <span className="order-row-extra">
-                        {" "}
-                        +{extraCount} more
-                      </span>
+                      <span className="admin-order-extra"> +{extraCount} more</span>
                     )}
                   </h3>
-
-                  <p className="order-row-meta">
+                  <p className="admin-order-meta">
                     Order #{order._id.slice(-6)} · {order.user?.name || "Unknown"}
                   </p>
-
-                  <p className="order-row-total">
+                  <p className="admin-order-price">
                     ₹{Number(order.totalPrice || 0).toLocaleString()}
                   </p>
                 </div>
 
-                <span className={getStatusClass(order.status)}>
-                  {order.status}
-                </span>
-
-                <span className="order-row-arrow">›</span>
-              </button>
+                <div className="admin-order-status-wrap">
+                  <span className={getStatusClass(order.status)}>
+                    {order.status}
+                  </span>
+                  <span className="admin-order-arrow">›</span>
+                </div>
+              </div>
             );
           })}
         </div>
